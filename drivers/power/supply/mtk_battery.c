@@ -375,8 +375,21 @@ static int mtk_fuelgauge_filter_soc(struct mtk_battery *gm, struct battery_data 
 
 	/* Fast recovery if resumed from long sleep (gap > 60s) */
 	if (now_sec - fg_last_step_sec > 60) {
-		fg_last_soc = target_soc;
+		fg_filtered_vocv = v_ocv;
+		target_soc = calc_real_ocv_soc(fg_filtered_vocv);
+		if (target_soc > 100)
+			target_soc = 100;
+		if (target_soc < 0)
+			target_soc = 0;
+
 		fg_last_step_sec = now_sec;
+		if (is_charging) {
+			if (target_soc > fg_last_soc)
+				fg_last_soc = target_soc;
+		} else {
+			if (target_soc < fg_last_soc)
+				fg_last_soc = target_soc;
+		}
 		gauge_set_property(GAUGE_PROP_RTC_UI_SOC, fg_last_soc);
 		return fg_last_soc;
 	}
@@ -402,6 +415,8 @@ static int mtk_fuelgauge_filter_soc(struct mtk_battery *gm, struct battery_data 
 				fg_last_step_sec = now_sec;
 				gauge_set_property(GAUGE_PROP_RTC_UI_SOC, fg_last_soc);
 			}
+		} else {
+			fg_last_step_sec = now_sec;
 		}
 	} else {
 		if (target_soc < fg_last_soc) {
@@ -412,6 +427,8 @@ static int mtk_fuelgauge_filter_soc(struct mtk_battery *gm, struct battery_data 
 				fg_last_step_sec = now_sec;
 				gauge_set_property(GAUGE_PROP_RTC_UI_SOC, fg_last_soc);
 			}
+		} else {
+			fg_last_step_sec = now_sec;
 		}
 	}
 
